@@ -43,4 +43,5 @@ cd "/src/${PACKAGE}/"
 check_pytest
 check_client
 
-sudo -u pulp -E pytest -r sx --rootdir=/var/lib/pulp --color=yes --pyargs "${PROJECT}.tests.performance" "${@:2}"
+sudo -u pulp -E python3 /opt/oci_env/base/container_scripts/run_pytest.py "${PROJECT}.tests.performance" \
+    -r sx --rootdir=/var/lib/pulp --color=yes "${@:2}"

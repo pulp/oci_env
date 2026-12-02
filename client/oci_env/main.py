@@ -107,7 +107,7 @@ def parse_test_command(subparsers):
     parser.add_argument('test', choices=["functional", "unit", "lint", "performance"])
     parser.add_argument('-i', action='store_true', dest='install_deps', help="Deprecated no-op. Test dependencies are always installed.")
     parser.add_argument('-p', type=str, default="", dest='plugin', help="Plugin to test; place before the suite. Without -p, only test requirements are installed.")
-    parser.add_argument('args', nargs=argparse.REMAINDER, help='Arguments to pass to pytest. Use -k/-m to select tests (file paths are not supported with --pyargs).')
+    parser.add_argument('args', nargs=argparse.REMAINDER, help='Pytest paths, node IDs, dotted modules, and options. With no targets, run the selected suite.')
     parser.add_argument("--privileged", action="store_true", dest="privileged")
     parser.set_defaults(func=test)
 
