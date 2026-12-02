@@ -12,4 +12,6 @@ set -e
 
 cd "/src/${PACKAGE}/"
 
-sudo -u pulp -E PULP_DATABASES__default__USER=postgres pytest -r sx --color=yes --pyargs "${PROJECT}.tests.unit" "${@:2}"
+sudo -u pulp -E PULP_DATABASES__default__USER=postgres \
+    python3 /opt/oci_env/base/container_scripts/run_pytest.py "${PROJECT}.tests.unit" \
+    -r sx --color=yes "${@:2}"

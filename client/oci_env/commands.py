@@ -1,3 +1,4 @@
+import json
 import os
 import pathlib
 import subprocess
@@ -92,12 +93,29 @@ def test(args, client):
             )
 
     if args.plugin:
+        env = None
+        if pytest_args and args.test != "lint":
+            mounts = [
+                (client.config["SRC_DIR"], "/src"),
+                (client.path, "/opt/oci_env"),
+            ]
+            for entry in client.config.get("OCI_AGENT_PLUGIN_PATHS", "").split(","):
+                plugin, separator, path = entry.partition("=")
+                if separator:
+                    mounts.append((path, f"/src/{plugin}"))
+            host_paths = {
+                (host_path, target)
+                for source, target in mounts
+                for host_path in (os.path.abspath(source), os.path.realpath(source))
+            }
+            env = {"OCI_ENV_TEST_PATHS": json.dumps([os.getcwd(), sorted(host_paths)])}
         exit_if_failed(
             client.exec_container_script(
                 f"run_{args.test}_tests.sh",
                 args=[args.plugin] + pytest_args,
                 interactive=True,
                 privileged=args.privileged,
+                env=env,
             )
         )
 

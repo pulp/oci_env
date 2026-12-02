@@ -143,7 +143,19 @@ jobs:
         run: oci-env -v test -i -p pulpcore lint
 
       - name: Test unit
-        run: oci-env test -i -p pulpcore unit
+        run: |
+          oci-env test -i -p pulpcore unit
+          test_module=pulpcore/tests/unit/serializers/test_fields.py
+          first=test_pgp_key_fingerprint_field_default_max_length
+          second=test_pgp_key_fingerprint_field_custom_max_length
+          targets=(
+            "$PWD/pulpcore/$test_module::$first"
+            "pulpcore.tests.unit.serializers.test_fields::$second"
+          )
+          collected=$(oci-env test -p pulpcore unit -- --collect-only -q --color=no "${targets[@]}")
+          diff -u <(printf '%s\n' "$test_module::$first" "$test_module::$second") \
+            <(sed -n '/^pulpcore\/.*::/p' <<< "$collected")
+          oci-env test -p pulpcore unit -- -n 2 "${targets[@]}"
 
       - name: Test profile init scripts
         run: |

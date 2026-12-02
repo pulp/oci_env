@@ -52,4 +52,5 @@ sudo -u pulp -E \
     API_PORT="${API_PORT:-5001}" \
     DJANGO_SUPERUSER_USERNAME="${DJANGO_SUPERUSER_USERNAME:-admin}" \
     DJANGO_SUPERUSER_PASSWORD="${DJANGO_SUPERUSER_PASSWORD:-password}" \
-    pytest -r sx --rootdir=/var/lib/pulp --color=yes --pyargs "${PROJECT}.tests.functional" "${@:2}"
+    python3 /opt/oci_env/base/container_scripts/run_pytest.py "${PROJECT}.tests.functional" \
+    -r sx --rootdir=/var/lib/pulp --color=yes "${@:2}"

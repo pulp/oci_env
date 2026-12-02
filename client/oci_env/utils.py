@@ -486,7 +486,7 @@ class Compose:
 
         return self.exec_container_script("get_dynaconf_var.sh", args=[name], pipe_output=True).stdout.decode().strip()
 
-    def exec_container_script(self, script, args=None, interactive=False, pipe_output=False, privileged=False):
+    def exec_container_script(self, script, args=None, interactive=False, pipe_output=False, privileged=False, env=None):
         """
         Executes a script from the base/container_scripts/ directory in the container.
         """
@@ -494,6 +494,8 @@ class Compose:
         args = args or []
         script_path = f"/opt/oci_env/base/container_scripts/{script}"
         cmd = ["bash", script_path] + args
+        if env:
+            cmd = ["env", *(f"{name}={value}" for name, value in env.items()), *cmd]
 
         return self.exec(cmd, interactive=interactive, pipe_output=pipe_output, privileged=privileged)
 
