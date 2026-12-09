@@ -13,15 +13,15 @@ log_message() {
 }
 
 install_local_deps() {
-    local src_path_list
+    local src_path_list editable_args=()
     IFS=':' read -ra src_path_list <<< "$DEV_SOURCE_PATH"
 
     for item in "${src_path_list[@]}"; do
+        [[ -z "$item" ]] && continue
         src_path="/src/${item}"
         if [[ -d "$src_path" ]]; then
             log_message "Installing path ${item} in editable mode."
-
-            uv pip install --prefix /usr/local/ --no-cache-dir --editable "$src_path" >/dev/null
+            editable_args+=(--editable "$src_path")
 
             nginx_config="${src_path}/${item}/app/webserver_snippets/nginx.conf"
 
@@ -34,6 +34,16 @@ install_local_deps() {
             log_message "WARNING: Source path ${item} is not a directory."
         fi
     done
+
+    if (( ${#editable_args[@]} > 0 )); then
+        # Fast path: resolve offline without build isolation using pre-installed deps and shared uv cache.
+        # Avoid re-scanning all pre-compiled site-packages on the offline editable fast path.
+        # Falls back to online resolution if any plugin adds or updates dependencies.
+        if ! UV_COMPILE_BYTECODE=0 uv pip install --offline --no-build-isolation "${editable_args[@]}" >/dev/null 2>&1; then
+            log_message "Offline editable install needed dependency resolution; falling back to online uv install."
+            uv pip install "${editable_args[@]}" >/dev/null
+        fi
+    fi
 }
 
 create_super_user() {

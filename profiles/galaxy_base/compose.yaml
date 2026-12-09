@@ -1,5 +1,5 @@
 services:
-  _base:
+  pulp:
     build:
       context: "{OCI_ENV_DIR}/base/"
       dockerfile: "Dockerfile"

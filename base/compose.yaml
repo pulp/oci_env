@@ -1,14 +1,9 @@
 ---
 services:
-  _base:
+  pulp:
     build:
       context: "{OCI_ENV_DIR}/base/"
       dockerfile: "Dockerfile"
-    image: "localhost/oci_env/pulp:base"
-    # workaround for pulp service hanging while waiting for _base to be on running state
-    entrypoint: "/bin/sleep 1"
-
-  pulp:
     image: "localhost/oci_env/pulp:base"
     cap_add:
       - SYS_PTRACE
@@ -30,11 +25,10 @@ services:
 
     ports:
       - "{API_PORT}:{NGINX_PORT}"
-    depends_on:
-      - _base
     volumes:
       - "{SRC_DIR}:/src:z"
       - "{OCI_ENV_DIR}:/opt/oci_env:z"
+      - "{OCI_ENV_DIR}/.cache/uv:/root/.cache/uv:z"
       - "oci_pulp:/var/lib/pulp"
       - "oci_redis_data:/data"
       - "oci_pg_data:/var/lib/pgsql"

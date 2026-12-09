@@ -3,7 +3,7 @@ import pathlib
 import subprocess
 import sys
 import time
-from urllib import request
+from urllib import error, request
 
 from oci_env.logger import logger
 
@@ -156,6 +156,7 @@ def parse_profiles(config):
     compiled_path = os.path.join(oci_env_path, ".compiled", config["COMPOSE_PROJECT_NAME"])
 
     pathlib.Path(compiled_path).mkdir(parents=True, exist_ok=True)
+    pathlib.Path(os.path.join(oci_env_path, ".cache", "uv")).mkdir(parents=True, exist_ok=True)
 
     profile_paths = [
         {
@@ -513,30 +514,70 @@ class Compose:
         print(pid.stdout.decode("utf-8"))
         print('*' * 100)
 
-    def poll(self, attempts, wait_time):
-        status_api = ""
+    def _resolve_initial_api_root(self):
+        api_root = self.config.get("PULP_API_ROOT")
+        if not api_root:
+            combined_env = os.path.join(
+                self.path, ".compiled", self.config["COMPOSE_PROJECT_NAME"], "combined.env"
+            )
+            if os.path.isfile(combined_env):
+                api_root = read_env_file(combined_env, exit_on_error=False).get("PULP_API_ROOT")
+        if not api_root:
+            api_root = "/pulp/"
+        if not api_root.startswith("/"):
+            api_root = "/" + api_root
+        if not api_root.endswith("/"):
+            api_root += "/"
+        return api_root
 
+    def _status_url(self, api_root):
+        return "{}://{}:{}{}api/v3/status/".format(
+            self.config["API_PROTOCOL"],
+            self.config["API_HOST"],
+            self.config["API_PORT"],
+            api_root,
+        )
+
+    def poll(self, attempts, wait_time):
         container_name = self.container_name()
+        api_root = self._resolve_initial_api_root()
+        queried_dynaconf = False
+        start_time = time.monotonic()
+        status_api = self._status_url(api_root)
 
         for i in range(attempts):
             print(f"Waiting for [{container_name}] API to start (attempt {i+1} of {attempts})")
-            # re request the api root each time because it's not alwasy available until the
-            # app boots
-            api_root = self.get_dynaconf_variable("API_ROOT")
-            status_api = "{}://{}:{}{}api/v3/status/".format(
-                self.config["API_PROTOCOL"],
-                self.config["API_HOST"],
-                self.config["API_PORT"],
-                api_root,
-            )
+            status_api = self._status_url(api_root)
             try:
-                if request.urlopen(status_api).code == 200:
-                    logger.info(f"[{container_name}] {status_api} online after {(i * wait_time)} seconds")
+                if request.urlopen(status_api, timeout=5).code == 200:
+                    elapsed = time.monotonic() - start_time
+                    logger.info(f"[{container_name}] {status_api} online after {elapsed:.1f} seconds")
                     return
-            except:
+            except error.HTTPError as exc:
+                # A 404 means nginx/API are up, likely with a plugin-defined API_ROOT.
+                if exc.code == 404 and not queried_dynaconf:
+                    queried_dynaconf = True
+                    discovered = self.get_dynaconf_variable("API_ROOT")
+                    if discovered and discovered != api_root:
+                        api_root = discovered
+                        status_api = self._status_url(api_root)
+                        try:
+                            if request.urlopen(status_api, timeout=5).code == 200:
+                                elapsed = time.monotonic() - start_time
+                                logger.info(
+                                    f"[{container_name}] {status_api} online after {elapsed:.1f} seconds"
+                                )
+                                return
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+
+            if i + 1 < attempts:
                 time.sleep(wait_time)
 
         # give the user some context as to why polling failed ...
         self.dump_container_logs(container_name)
 
-        exit_with_error(f"Failed to start [{container_name}] {status_api} after {attempts * wait_time} seconds")
+        elapsed = time.monotonic() - start_time
+        exit_with_error(f"Failed to start [{container_name}] {status_api} after {elapsed:.1f} seconds")
