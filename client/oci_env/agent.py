@@ -428,7 +428,7 @@ def agent_create(args):
     for key in sorted(env_overrides.keys()):
         print(f"  {key}={env_overrides[key]}")
     print(f"Start with: oci-env -a {args.agent_id} compose up -d")
-    print(f"Wait for the API: oci-env -a {args.agent_id} poll --attempts 30 --wait 10")
+    print(f"Wait for the API: oci-env -a {args.agent_id} poll --attempts 60 --wait 1")
 
 
 def agent_destroy(args):

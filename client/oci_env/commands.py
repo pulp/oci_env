@@ -27,7 +27,7 @@ def db(args, client):
                 args=None,
                 interactive=True)
         )
-        client.poll(10, 5)
+        client.poll(50, 1)
 
     elif action == 'snapshot':
         exit_if_failed(
@@ -47,7 +47,7 @@ def db(args, client):
                 args=bash_args,
                 interactive=True)
         )
-        client.poll(10, 5)
+        client.poll(50, 1)
 
     else:
         raise Exception(f'db {args.action} not implemented')

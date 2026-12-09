@@ -7,7 +7,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+from urllib import error as urllib_error
 
 from oci_env import main as cli
 from oci_env.utils import Compose
@@ -164,3 +165,64 @@ class AgentSelectionTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.run_cli("-a review generate-client")
             execute.assert_not_called()
+
+    def test_poll_avoids_dynaconf_exec_on_standard_api_root(self):
+        client = Compose(False, str(self.env_file))
+        self.assertTrue((self.root / ".cache" / "uv").is_dir())
+        response = MagicMock(code=200)
+        with (
+            patch.object(client, "container_name", return_value="agent_review_pulp_1"),
+            patch.object(client, "get_dynaconf_variable") as dynaconf,
+            patch(
+                "oci_env.utils.request.urlopen",
+                side_effect=[ConnectionRefusedError(), response],
+            ) as urlopen,
+            patch("oci_env.utils.time.sleep") as sleep,
+        ):
+            client.poll(attempts=5, wait_time=0.5)
+        dynaconf.assert_not_called()
+        self.assertEqual(urlopen.call_count, 2)
+        self.assertEqual(
+            urlopen.call_args_list[0].args[0], "http://localhost:5117/pulp/api/v3/status/"
+        )
+        sleep.assert_called_once_with(0.5)
+
+    def test_poll_uses_pulp_api_root_from_combined_env(self):
+        (self.root / "base" / "pulp_config.env").write_text("PULP_API_ROOT=/custom/\n")
+        client = Compose(False, str(self.env_file))
+        response = MagicMock(code=200)
+        with (
+            patch.object(client, "container_name", return_value="agent_review_pulp_1"),
+            patch.object(client, "get_dynaconf_variable") as dynaconf,
+            patch("oci_env.utils.request.urlopen", return_value=response) as urlopen,
+        ):
+            client.poll(attempts=2, wait_time=0.1)
+        dynaconf.assert_not_called()
+        self.assertEqual(
+            urlopen.call_args.args[0], "http://localhost:5117/custom/api/v3/status/"
+        )
+
+    def test_poll_falls_back_to_dynaconf_once_on_404(self):
+        client = Compose(False, str(self.env_file))
+        not_found = urllib_error.HTTPError(
+            "http://localhost:5117/pulp/api/v3/status/", 404, "Not Found", {}, io.BytesIO()
+        )
+        self.addCleanup(not_found.close)
+        response = MagicMock(code=200)
+        with (
+            patch.object(client, "container_name", return_value="agent_review_pulp_1"),
+            patch.object(
+                client, "get_dynaconf_variable", return_value="/api/galaxy/pulp/"
+            ) as dynaconf,
+            patch(
+                "oci_env.utils.request.urlopen", side_effect=[not_found, response]
+            ) as urlopen,
+            patch("oci_env.utils.time.sleep") as sleep,
+        ):
+            client.poll(attempts=3, wait_time=0.1)
+        dynaconf.assert_called_once_with("API_ROOT")
+        self.assertEqual(
+            urlopen.call_args_list[1].args[0],
+            "http://localhost:5117/api/galaxy/pulp/api/v3/status/",
+        )
+        sleep.assert_not_called()

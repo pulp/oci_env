@@ -148,8 +148,8 @@ def parse_profile_command(subparsers):
 
 def parse_poll_command(subparsers):
     parser = subparsers.add_parser('poll', help='Poll the status API until it comes up.')
-    parser.add_argument('--attempts', type=int, dest='attempts', default=10, help="Number of attempts to make.")
-    parser.add_argument('--wait', type=int, dest='wait', default=10, help="Time in seconds to wait between attempts.")
+    parser.add_argument('--attempts', type=int, dest='attempts', default=100, help="Number of attempts to make.")
+    parser.add_argument('--wait', type=float, dest='wait', default=1, help="Time in seconds to wait between attempts.")
     parser.set_defaults(func=poll)
 
 

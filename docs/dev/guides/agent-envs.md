@@ -71,7 +71,7 @@ oci-env agent create pr-123 \
 
 # 2. Start the containers, then wait for the live API
 oci-env -a pr-123 compose up -d
-oci-env -a pr-123 poll --attempts 30 --wait 10
+oci-env -a pr-123 poll --attempts 60 --wait 1
 
 # 3. Generate/install clients for plugins under test
 oci-env -a pr-123 generate-client pulpcore
